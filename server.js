@@ -14,37 +14,42 @@ app.use(bodyParser.json());
 app.use(express.static('public')); // Serve frontend files
 
 // Database Connection
-const db = mysql.createConnection({
+// Database Connection Pool
+const db = mysql.createPool({
     host: process.env.DB_HOST || 'localhost',
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || 'your_password',
-    database: process.env.DB_NAME || 'spendwise_db'
+    database: process.env.DB_NAME || 'spendwise_db',
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0
 });
 
-db.connect(err => {
+// Check database connection and create table
+db.query('SELECT 1', (err, results) => {
     if (err) {
         console.error('Database connection failed:', err);
-        return;
+    } else {
+        console.log('Connected to MySQL database pool');
+
+        const createTableQuery = `
+            CREATE TABLE IF NOT EXISTS expenses (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                title VARCHAR(255) NOT NULL,
+                amount DECIMAL(10, 2) NOT NULL,
+                category VARCHAR(50) NOT NULL,
+                date_added TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `;
+
+        db.query(createTableQuery, (err, result) => {
+            if (err) {
+                console.error('Error creating table:', err);
+            } else {
+                console.log('Expenses table checked/created successfully');
+            }
+        });
     }
-    console.log('Connected to MySQL database');
-
-    const createTableQuery = `
-        CREATE TABLE IF NOT EXISTS expenses (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            title VARCHAR(255) NOT NULL,
-            amount DECIMAL(10, 2) NOT NULL,
-            category VARCHAR(50) NOT NULL,
-            date_added TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    `;
-
-    db.query(createTableQuery, (err, result) => {
-        if (err) {
-            console.error('Error creating table:', err);
-        } else {
-            console.log('Expenses table checked/created successfully');
-        }
-    });
 });
 
 // API Endpoints
